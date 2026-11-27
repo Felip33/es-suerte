@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>¿Es suerte?</title>
+<meta name="description" content="Sube tu backtest y averigua en segundos si su resultado se distingue de la suerte. Gratis; tu archivo no sale de tu navegador.">
+<style>
+:root{--bg:#fbfaf7;--card:#fff;--fg:#1c1b19;--mut:#66645d;--line:#e2dfd7;--acc:#2a62c9;--acc-fg:#fff;--bad:#a33232;--bad-bg:#fbeaea;--mid:#8a5a00;--mid-bg:#fbf1dc;--ok:#2f6b14;--ok-bg:#e6f3e0;--drop:#f3f1ec}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--card:#21201e;--fg:#ecebe7;--mut:#a7a59e;--line:#3a3935;--acc:#7aa5f0;--acc-fg:#10131a;--bad:#f0a0a0;--bad-bg:#3a2222;--mid:#f1c87a;--mid-bg:#3a2f18;--ok:#a8d98f;--ok-bg:#20321a;--drop:#2a2926}}
+:root[data-theme="dark"]{--bg:#171716;--card:#21201e;--fg:#ecebe7;--mut:#a7a59e;--line:#3a3935;--acc:#7aa5f0;--acc-fg:#10131a;--bad:#f0a0a0;--bad-bg:#3a2222;--mid:#f1c87a;--mid-bg:#3a2f18;--ok:#a8d98f;--ok-bg:#20321a;--drop:#2a2926}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:40px 16px 56px}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.1;margin:0 0 10px;letter-spacing:-.02em}
+.sub{color:var(--mut);font-size:18px;margin:0 0 28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:18px}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;background:var(--drop);padding:26px 16px;text-align:center;cursor:pointer}
+.drop.on{border-color:var(--acc)}.drop b{display:block;font-size:17px}.drop span{color:var(--mut);font-size:14px}
+.drop input{display:none}
+.row{display:flex;gap:14px;flex-wrap:wrap;margin-top:18px}
+.field{flex:1;min-width:200px}
+label.t{display:block;font-weight:600;margin-bottom:4px}
+.help{color:var(--mut);font-size:13px;margin:4px 0 0}
+input[type=number],select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:inherit}
+button{font:inherit;border:0;border-radius:10px;padding:12px 18px;cursor:pointer}
+.go{background:var(--acc);color:var(--acc-fg);font-weight:600;width:100%;margin-top:18px}
+.go:disabled{opacity:.5;cursor:default}
+.ex{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:14px;color:var(--mut);align-items:center}
+.ex button{background:transparent;border:1px solid var(--line);color:var(--fg);padding:6px 12px;font-size:14px}
+#res{display:none}
+.verd{border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.verd strong{display:block;font-size:26px;line-height:1.2}
+.verd.bad{background:var(--bad-bg);color:var(--bad)}.verd.mid{background:var(--mid-bg);color:var(--mid)}.verd.ok{background:var(--ok-bg);color:var(--ok)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.nums div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.nums small{display:block;color:var(--mut);font-size:12px}.nums b{font-size:18px}
+.err{color:var(--bad);font-weight:600}
+ul{padding-left:20px;margin:8px 0}li{margin:4px 0}
+.cta{background:var(--fg);color:var(--bg);border-radius:16px;padding:22px}
+.cta h2{margin:0 0 6px;font-size:21px}.cta p{margin:0 0 6px;opacity:.85}
+.cta a{color:inherit;font-weight:600}
+footer{color:var(--mut);font-size:13px;margin-top:26px}
+footer a{color:inherit}
+h2{font-size:19px;margin:0 0 8px}
+.busy{color:var(--mut);font-size:14px;margin-top:10px;display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>¿Tu backtest es suerte?</h1>
+<p class="sub">Sube el resultado de tu estrategia y en segundos sabrás si se distingue de un resultado sin habilidad. Gratis. Tu archivo se analiza en tu navegador y no se envía a ningún servidor.</p>
+
+<section class="card">
+  <label class="drop" id="drop"><input type="file" id="file" accept=".csv,.json,.zip"><b id="dropT">Arrastra tu archivo aquí o haz clic para elegirlo</b>
+    <span>CSV con <code>fecha</code> y <code>retorno</code>, <code>capital</code> o <code>posicion</code> (en SOL) · resultado de Freqtrade (.json o .zip) · operaciones de Jesse (CSV o JSON)</span></label>
+  <div class="ex">¿Sin archivo? Prueba un ejemplo:
+    <button data-ex="ejemplo_42wf_retornos.csv" data-n="159">Estrategia real, 159 intentos</button>
+    <button data-ex="ejemplo_azar_posiciones.csv" data-n="1">Posiciones al azar</button></div>
+  <div class="row">
+    <div class="field"><label class="t" for="n">¿Cuántas estrategias o variantes probaste?</label>
+      <input type="number" id="n" min="1" step="1" value="1"><p class="help">Cuenta todas, también las que descartaste y cada cambio de parámetros. Si pones 1 y probaste más, el veredicto sale demasiado optimista.</p></div>
+    <div class="field" id="capF" hidden><label class="t" for="cap">Capital inicial</label><input type="number" id="cap" min="1" value="10000">
+      <p class="help">Solo para operaciones de Jesse, o si Freqtrade no lo trae.</p></div>
+    <div class="field" id="stF" hidden><label class="t" for="st">Estrategia del archivo</label><select id="st"></select></div>
+  </div>
+  <button class="go" id="go" disabled>Ver el veredicto</button>
+  <p class="busy" id="busy">Calculando (5000 remuestreos)…</p>
+</section>
+
+<section class="card" id="res" aria-live="polite"></section>
+
+<section class="card">
+  <h2>Qué mide</h2>
+  <ul>
+    <li><b>Intervalo del Sharpe por bootstrap de bloques:</b> remuestrea tus días en bloques para ver si el Sharpe puede ser cero.</li>
+    <li><b>Probabilidad de Sharpe positivo</b>, corrigiendo por colas gordas y asimetría.</li>
+    <li><b>Deflated Sharpe:</b> descuenta la suerte de haber probado muchas variantes y quedarte con la mejor.</li>
+    <li><b>Placebo</b> (si subes posiciones en SOL): las mismas posiciones en momentos al azar.</li>
+  </ul>
+  <p class="help">No revisa tu código, ni si usaste datos del futuro, ni si tus costos son reales. Eso lo hace la auditoría completa.</p>
+</section>
+
+<section class="cta">
+  <h2>Auditoría completa</h2>
+  <p>Revisamos el código de la estrategia, buscamos datos del futuro, rehacemos la simulación con costos, funding y liquidación reales, hacemos walk-forward y pruebas contra el azar con todas tus variantes. Recibes un reporte con sello solo si pasa todo.</p>
+  <p id="contact">Contacto: próximamente.</p>
+</section>
+
+<footer>
+  Herramienta del laboratorio SOL. No es una recomendación de inversión. Nuestro propio registro diario, con huellas públicas: <a href="https://github.com/Felip33/sol-huellas">github.com/Felip33/sol-huellas</a>.
+</footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="core.js"></script>
+<script>
+"use strict";
+const CONTACTO = ""; // p. ej. "mailto:..." o un enlace a un formulario; vacío = "próximamente"
+if (CONTACTO) document.getElementById("contact").innerHTML = `<a href="${CONTACTO}">Pide tu auditoría</a>`;
+
+const $ = id => document.getElementById(id);
+let loaded = null, sol = null;
+async function getSol() { if (!sol) sol = await (await fetch("sol_diario.json")).json(); return sol; }
+const pct = x => (x >= 0 ? "+" : "") + (100 * x).toFixed(1).replace(".", ",") + " %";
+const num = x => x.toFixed(2).replace(".", ",");
+
+async function load(name, getText, getZip) {
+  const fmt = EsSuerte.detect(name, name.endsWith(".zip") ? "" : await getText());
+  let blob = null, rows = null, text = null;
+  if (fmt === "freqtrade") {
+    if (name.endsWith(".zip")) {
+      const zip = await JSZip.loadAsync(await getZip());
+      const f = Object.keys(zip.files).find(n => n.endsWith(".json") && !/_config|market_change/.test(n));
+      if (!f) throw new Error("el .zip no trae el reporte en JSON");
+      blob = JSON.parse(await zip.file(f).async("string"));
+    } else blob = JSON.parse(await getText());
+    const names = Object.keys(blob.strategy || {});
+    $("st").innerHTML = names.map(n => `<option>${n.replace(/</g, "&lt;")}</option>`).join("");
+    $("stF").hidden = names.length < 2;
+    $("capF").hidden = false;
+  } else if (fmt === "jesse") {
+    text = await getText();
+    rows = name.endsWith(".json") ? (j => Array.isArray(j) ? j : j.trades)(JSON.parse(text)) : EsSuerte.parseCSV(text).rows;
+    $("capF").hidden = false; $("stF").hidden = true;
+  } else { text = await getText(); $("capF").hidden = true; $("stF").hidden = true; }
+  loaded = { name, fmt, blob, rows, text };
+  $("dropT").textContent = `${name} · ${fmt === "propio" ? "CSV propio" : fmt === "freqtrade" ? "Freqtrade" : "Jesse"}`;
+  $("go").disabled = false;
+}
+
+async function run() {
+  const n = Math.max(1, parseInt($("n").value || "1", 10)), cap = Number($("cap").value) || 10000;
+  $("busy").style.display = "block"; $("go").disabled = true;
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    let r;
+    if (loaded.fmt === "freqtrade") r = EsSuerte.readFreqtrade(loaded.blob, $("st").value, cap);
+    else if (loaded.fmt === "jesse") r = EsSuerte.readJesse(loaded.rows, cap);
+    else r = EsSuerte.readOwn(EsSuerte.parseCSV(loaded.text), await getSol());
+    const o = EsSuerte.evaluate(r.series, n, r.positions);
+    show(o, r.info);
+  } catch (e) {
+    $("res").style.display = "block";
+    $("res").innerHTML = `<p class="err">No se pudo evaluar: ${String(e.message).replace(/</g, "&lt;")}</p>`;
+  }
+  $("busy").style.display = "none"; $("go").disabled = false;
+}
+
+function show(o, info) {
+  const cls = o.veredicto === "Parece suerte" ? "bad" : o.veredicto === "Pasa las pruebas básicas" ? "ok" : "mid";
+  const trades = info.origen === "Freqtrade" || info.origen === "Jesse";
+  let extra = "";
+  if (trades) extra += `<li>Leído de ${info.origen}${info.estrategia ? `, estrategia ${info.estrategia.replace(/</g, "&lt;")}` : ""}: ${info.operaciones} operaciones. El capital se rehízo con la ganancia de cada operación al cerrar, así que no ve la volatilidad dentro de cada una.</li>`;
+  if (info.otras && info.otras.length) extra += `<li>Tu archivo trae ${info.otras.length} estrategia(s) más: cuéntalas en "cuántas probaste".</li>`;
+  if (o.placebo_percentil !== null) extra += `<li>Placebo: tus posiciones superan al ${Math.round(100 * o.placebo_percentil)} % de las mismas posiciones puestas en momentos al azar.</li>`;
+  if (Number.isFinite(o.dias_minimos_necesarios)) extra += `<li>Con este Sharpe harían falta unos ${Math.round(o.dias_minimos_necesarios)} días de historia para tener 95 % de confianza (tienes ${o.dias}).</li>`;
+  $("res").style.display = "block";
+  $("res").innerHTML = `<div class="verd ${cls}"><strong>${o.veredicto}</strong>${o.explicacion}.</div>
+    <div class="nums"><div><small>Retorno total</small><b>${pct(o.retorno_total)}</b></div><div><small>Sharpe anual</small><b>${num(o.sharpe_anual)}</b></div>
+    <div><small>Intervalo del 95 %</small><b>${num(o.ic95_sharpe[0])} a ${num(o.ic95_sharpe[1])}</b></div>
+    <div><small>Sharpe &gt; 0, tras ${o.ensayos} intento(s)</small><b>${Math.round(100 * o.dsr)} %</b></div></div>
+    <ul><li>${o.dias} días, del ${o.desde} al ${o.hasta}.</li>${extra}</ul>`;
+  $("res").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+const drop = $("drop");
+$("file").addEventListener("change", e => { const f = e.target.files[0]; if (f) load(f.name, () => f.text(), () => f.arrayBuffer()).catch(err => alert(err.message)); });
+["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("on"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove("on")));
+drop.addEventListener("drop", e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) load(f.name, () => f.text(), () => f.arrayBuffer()).catch(err => alert(err.message)); });
+document.querySelectorAll("[data-ex]").forEach(b => b.addEventListener("click", async () => {
+  const name = b.dataset.ex, res = await fetch("ejemplos/" + name), text = await res.text();
+  $("n").value = b.dataset.n;
+  await load(name, async () => text, null);
+  run();
+}));
+$("go").addEventListener("click", run);
+</script>
+</body>
+</html>
